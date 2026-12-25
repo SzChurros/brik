@@ -1,45 +1,44 @@
 #include <stdio.h>
-#include <fstream>
 #include <vector>
 #include <string>
 #include <cstdlib>
 #include <cstring>
 
-std::vector<std::string> fetchfile(const char* path);
-void writefile(const char* path, std::vector<std::string> data);
-void help();
+#include <files.hpp>
+
+#define verMajor 2
+#define verMinor 0
+#define verHotfix 0
 
 int main (int argc, char* argv[])
 {
 	if (argc != 2) {
-		help();
 		return -1;
 	}
 
-	if (strcmp(argv[1], "--version") == 0) {
-		printf("brik by SzChurros v1.1.0\n");
+	if (strcmp(argv[1], "-h") == 0) {
+		printf("brik by SzChurros v%i.%i.%i\n", verMajor, verMinor, verHotfix);
 		return 0;
 	}
 
-	std::vector<std::string> filecontent = fetchfile(argv[1]);
+	std::vector<std::string> filecontent = readFile(argv[1]);
 	if (filecontent[0] == "err:nofile") {	
 		printf("file does not exist mate\n");
 		return 1;
 	}
 
-	
-	system("rm -r build");
-	printf("removed old build folder\n");
-
 	system("mkdir build");
-	
 
+    std::string gcc = "gcc";
+    std::string gpp = "g++";
+	
 	int crntln = 0;
-	int temp = 0;
+	int nLeft = 0;
 
 	bool compileonly = 0;
 	bool cpp = 0;
-
+    
+    std::vector<std::string> includeDirs = {};
 	std::vector<std::string> tolink = {};
 	std::vector<std::string> flags = {};
 
@@ -48,29 +47,22 @@ int main (int argc, char* argv[])
 
 	printf("set up brik's variables\n");
 
-	if (filecontent[crntln++] == "compile")
+	if (filecontent[crntln++] == "c")
 		compileonly = 1;
-	else {
-		system("rm -r bin");
+	else if (filecontent[crntln++] == "b")
 		system("mkdir bin");
-	}
-	if (filecontent[crntln++] == "copy") {
-		temp = stoi(filecontent[crntln++]);
-		for (int i = 0; i < temp; i++) {
-			std::string temp2 = filecontent[crntln++];
-			command = "cp -r " + temp2 + " bin/" + temp2;
-			system(command.c_str());
-			printf("copied: %s", temp2.c_str());
-		}
+    else
+        return 0;
 
-		printf("copied folder(s)\n");
-	}
+    while (filecontent[crntln][0] == ';')
+            crntln++;
 	projectname = filecontent[crntln++];
 
-	temp = stoi(filecontent[crntln++]);	
-
-	
-	for (int i = 0; i < temp; i++) {
+    while (filecontent[crntln][0] == ';')
+            crntln++;
+	nLeft = stoi(filecontent[crntln++]);
+    
+	for (int i = 0; i < nLeft; i++) {
 		command = "mkdir build/" + filecontent[crntln++];
 
 		system(command.c_str());
@@ -78,79 +70,95 @@ int main (int argc, char* argv[])
 
 	printf("remade folder structure\n");
 
-	while(filecontent[crntln] != "endoffile") {	
-		if (filecontent[crntln] == "Cpp") {
+	while(filecontent[crntln] != "eof") {
+        if (filecontent[crntln][0] == ';') {
+            crntln++;
+            continue;
+        }
+		if (filecontent[crntln] == "cpp") {
 			crntln++;
 			cpp = 1;
-			temp = stoi(filecontent[crntln++]);
-			for (int i = 0; i < temp; i++) {
-				std::string temp2 = filecontent[crntln++];
-				command = "g++ -c " + temp2 + " -o build/" + temp2 + ".o";
+			nLeft = stoi(filecontent[crntln++]);
+			for (int i = 0; i < nLeft; i++) {
+				std::string fileName = filecontent[crntln++];
+				command = gpp + " -c " + fileName + " -o build/" + fileName + ".o";
 				system(command.c_str());
-				tolink.push_back("build/" + temp2 + ".o");
-				printf("compiled %s using g++\n", temp2.c_str());
+				tolink.push_back("build/" + fileName + ".o");
+				printf("compiled %s using g++\n", fileName.c_str());
 			}
 		}
-		else if (filecontent[crntln] == "C") {
+		else if (filecontent[crntln] == "c") {
 			crntln++;
-			temp = stoi(filecontent[crntln++]);
-			for (int i = 0; i < temp; i++) {
-				std::string temp2 = filecontent[crntln++];
-				command = "gcc -c " + temp2 + " -o build/" + temp2 + ".o";
+			nLeft = stoi(filecontent[crntln++]);
+			for (int i = 0; i < nLeft; i++) {
+				std::string fileName = filecontent[crntln++];
+				command = gcc + " -c " + fileName + " -o build/" + fileName + ".o";
 				system(command.c_str());
-				tolink.push_back("build/" + temp2 + ".o");
-				printf("compiled %s using gcc\n", temp2.c_str());
-			}
-		}
-		else if (filecontent[crntln] == "lib") {
-			crntln++;
-			temp = stoi(filecontent[crntln++]);
-			for (int i = 0; i < temp; i++) {
-				std::string temp2 = "thirdparty/" + filecontent[crntln++] + "/brik.lib";
-				std::string crnt = "";
-				std::fstream file(temp2);
-
-				if (!file.is_open())
-					return 2;
-
-				while (getline(file, crnt)) {
-					tolink.push_back(crnt);
-					printf("added: %s", crnt.c_str());
-				}
-
-				file.close();
+				tolink.push_back("build/" + fileName + ".o");
+				printf("compiled %s using gcc\n", fileName.c_str());
 			}
 		}
 		else if (filecontent[crntln] == "flag") {
 			crntln++;
-			temp = stoi(filecontent[crntln++]);
-			for (int i = 0; i < temp; i++)
+			nLeft = stoi(filecontent[crntln++]);
+			for (int i = 0; i < nLeft; i++)
 				flags.push_back(filecontent[crntln++]);
+		}
+        else if (filecontent[crntln] == "cp") {
+			crntln++;
+			nLeft = stoi(filecontent[crntln++]);
+			for (int i = 0; i < nLeft; i++) {
+				std::string cpFile = filecontent[crntln++];
+			    command = "cp " + cpFile + " bin/" + cpFile;
+			    system(command.c_str());
+			    printf("copied: %s", cpFile.c_str());
+            }
+		}
+        else if (filecontent[crntln] == "cpd") {
+			crntln++;
+			nLeft = stoi(filecontent[crntln++]);
+			for (int i = 0; i < nLeft; i++) {
+				std::string cpDir = filecontent[crntln++];
+			    command = "cp -r " + cpDir + " bin/" + cpDir;
+			    system(command.c_str());
+			    printf("copied: %s", cpDir.c_str());
+            }
+		}
+        else if (filecontent[crntln] == "incl") {
+			crntln++;
+			nLeft = stoi(filecontent[crntln++]);
+			for (int i = 0; i < nLeft; i++)
+				includeDirs.push_back(filecontent[crntln++]);
+		}
+        else if (filecontent[crntln] == "gcc") {
+			crntln++;
+			gcc = filecontent[crntln++];
+		}
+        else if (filecontent[crntln] == "gpp") {
+			crntln++;
+			gpp = filecontent[crntln++];
 		}
 	}
 
-	if (compileonly) {
-		std::vector<std::string> moddat = {};
-		for (int i = 0; i < tolink.size(); i++)
-			moddat.push_back("thirdparty/" + projectname + "/" + tolink[i]);
-
-		writefile("brik.lib", moddat);
-		printf("built liblary\n");
-	}
-	else {
+	if (!compileonly) {
 		if (cpp)
 			command = "g++ ";
 		else
 			command = "gcc ";
 
+        for (int i = 0; i < flags.size(); i++) {
+			command += flags[i] + " ";
+			printf("added flag: %s\n", flags[i].c_str());
+		}
+
+        for (int i = 0; i < includeDirs.size(); i++) {
+			command += "-I" + includeDirs[i] + " ";
+			printf("added include dir: %s\n", includeDirs[i].c_str());
+		}
+
 		for (int i = 0; i < tolink.size(); i++) {
 			command += tolink[i] + " ";
 			printf("added: %s\n", tolink[i].c_str());
-		}
-
-		for (int i = 0; i < flags.size(); i++) {
-			command += flags[i] + " ";
-			printf("added flag: %s\n", flags[i].c_str());
 		}
 
 		command += "-o bin/" + projectname;
@@ -162,41 +170,4 @@ int main (int argc, char* argv[])
 	printf("\ndone!\n");
 
 	return 0;
-}
-
-void help()
-{
-	printf("please do:\n");
-	printf("  brik [path to the brik.cfg from the target project]\n");
-}
-
-std::vector<std::string> fetchfile(const char* path)
-{
-	std::string crnt = "";
-	std::vector<std::string> ret = {};
-	std::fstream file(path);
-
-	if (!file.is_open())
-		return {"err:nofile"};
-
-	while (getline(file, crnt))
-		ret.push_back(crnt);
-
-	file.close();
-	return ret;
-}
-
-void writefile(const char* path, std::vector<std::string> data)
-{
-	std::string dat = "";
-
-	for (int i = 0; i < data.size(); i++)
-		dat += data[i];
-
-	std::ofstream file(path);
-	
-	file << dat;
-
-	file.close();
-	return;
 }
