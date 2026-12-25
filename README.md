@@ -1,20 +1,20 @@
 # brik
  Build Automator
 
----
-
-Kinda went on a sidequest from SzCzOs
-
-# Compilation
-
-> info: If you want platforms added - make a pull request.
-
-## Arch Linux
+## Installation
 
 ### Packages
 
+#### Pacman
+
 ```bash
 sudo pacman -Sy git gcc
+```
+#### Apt
+
+```bash
+sudo apt update
+sudo apt install git gcc
 ```
 
 ### Downloading the source code
@@ -35,11 +35,8 @@ brik brik.cfg
 
 ### Installing
 
-```bash
-makepkg -si
-```
+Put the executable in `/usr/local/bin`.
 
 ### Running
 
-just run brik in the terminal
-
+Just `brik` in the terminal
