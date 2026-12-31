@@ -5,9 +5,10 @@
 #include <cstring>
 
 #include <files.hpp>
+#include <gccwrap.hpp>
 
 #define verMajor 2
-#define verMinor 0
+#define verMinor 1
 #define verHotfix 0
 
 int main (int argc, char* argv[])
@@ -29,7 +30,7 @@ int main (int argc, char* argv[])
 
 	system("mkdir build");
 
-    std::string gcc = "gcc";
+    std::string gccc = "gcc";
     std::string gpp = "g++";
 	
 	int crntln = 0;
@@ -81,10 +82,10 @@ int main (int argc, char* argv[])
 			nLeft = stoi(filecontent[crntln++]);
 			for (int i = 0; i < nLeft; i++) {
 				std::string fileName = filecontent[crntln++];
-				command = gpp + " -c " + fileName + " -o build/" + fileName + ".o";
-				system(command.c_str());
-				tolink.push_back("build/" + fileName + ".o");
-				printf("compiled %s using g++\n", fileName.c_str());
+        std::vector<std::string> inputFileName = {("-c " + fileName)};
+        std::string outFileName = "build/" + fileName + ".o";
+				gcc(gpp.c_str(), &flags, &includeDirs, &inputFileName, outFileName.c_str());
+				tolink.push_back(outFileName);
 			}
 		}
 		else if (filecontent[crntln] == "c") {
@@ -92,10 +93,10 @@ int main (int argc, char* argv[])
 			nLeft = stoi(filecontent[crntln++]);
 			for (int i = 0; i < nLeft; i++) {
 				std::string fileName = filecontent[crntln++];
-				command = gcc + " -c " + fileName + " -o build/" + fileName + ".o";
-				system(command.c_str());
-				tolink.push_back("build/" + fileName + ".o");
-				printf("compiled %s using gcc\n", fileName.c_str());
+        std::vector<std::string> inputFileName = {("-c " + fileName)};
+        std::string outFileName = "build/" + fileName + ".o";
+				gcc(gccc.c_str(), &flags, &includeDirs, &inputFileName, outFileName.c_str());
+				tolink.push_back(outFileName);
 			}
 		}
 		else if (filecontent[crntln] == "flag") {
@@ -114,7 +115,7 @@ int main (int argc, char* argv[])
 			    printf("copied: %s", cpFile.c_str());
             }
 		}
-        else if (filecontent[crntln] == "cpd") {
+    else if (filecontent[crntln] == "cpd") {
 			crntln++;
 			nLeft = stoi(filecontent[crntln++]);
 			for (int i = 0; i < nLeft; i++) {
@@ -124,47 +125,39 @@ int main (int argc, char* argv[])
 			    printf("copied: %s", cpDir.c_str());
             }
 		}
-        else if (filecontent[crntln] == "incl") {
+    else if (filecontent[crntln] == "incl") {
 			crntln++;
 			nLeft = stoi(filecontent[crntln++]);
 			for (int i = 0; i < nLeft; i++)
 				includeDirs.push_back(filecontent[crntln++]);
 		}
-        else if (filecontent[crntln] == "gcc") {
+    else if (filecontent[crntln] == "gcc") {
 			crntln++;
-			gcc = filecontent[crntln++];
+			gccc = filecontent[crntln++];
 		}
-        else if (filecontent[crntln] == "gpp") {
+    else if (filecontent[crntln] == "gpp") {
 			crntln++;
 			gpp = filecontent[crntln++];
 		}
+    else if (filecontent[crntln] == "clrflag") {
+      crntln++;
+      flags = {};
+    }
+    else if (filecontent[crntln] == "clrincl") {
+      crntln++;
+      includeDirs = {};
+    }
 	}
 
 	if (!compileonly) {
-		if (cpp)
-			command = "g++ ";
-		else
-			command = "gcc ";
+    std::string outputBinaryFile = "bin/" + projectname;
+    if (cpp) {
+      gcc(gpp.c_str(), &flags, &includeDirs, &tolink, outputBinaryFile.c_str());
+    }
+    else {
+      gcc(gccc.c_str(), &flags, &includeDirs, &tolink, outputBinaryFile.c_str());
+    }
 
-        for (int i = 0; i < flags.size(); i++) {
-			command += flags[i] + " ";
-			printf("added flag: %s\n", flags[i].c_str());
-		}
-
-        for (int i = 0; i < includeDirs.size(); i++) {
-			command += "-I" + includeDirs[i] + " ";
-			printf("added include dir: %s\n", includeDirs[i].c_str());
-		}
-
-		for (int i = 0; i < tolink.size(); i++) {
-			command += tolink[i] + " ";
-			printf("added: %s\n", tolink[i].c_str());
-		}
-
-		command += "-o bin/" + projectname;
-
-		system(command.c_str());
-		printf("built executable\n");
 	}
 
 	printf("\ndone!\n");
