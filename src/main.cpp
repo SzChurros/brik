@@ -9,7 +9,7 @@
 
 #define verMajor 2
 #define verMinor 1
-#define verHotfix 0
+#define verHotfix 1
 
 int main (int argc, char* argv[])
 {
@@ -48,12 +48,14 @@ int main (int argc, char* argv[])
 
 	printf("set up brik's variables\n");
 
-	if (filecontent[crntln++] == "c")
+	if (filecontent[crntln] == "c")
 		compileonly = 1;
-	else if (filecontent[crntln++] == "b")
+	else if (filecontent[crntln] == "b")
 		system("mkdir bin");
     else
         return 0;
+
+    crntln++;
 
     while (filecontent[crntln][0] == ';')
             crntln++;
@@ -64,14 +66,15 @@ int main (int argc, char* argv[])
 	nLeft = stoi(filecontent[crntln++]);
     
 	for (int i = 0; i < nLeft; i++) {
-		command = "mkdir build/" + filecontent[crntln++];
-
+		command = "mkdir build/" + filecontent[crntln];
 		system(command.c_str());
+        printf("did %s\n", command.c_str());
+        crntln++;
 	}
 
 	printf("remade folder structure\n");
 
-	while(filecontent[crntln] != "eof") {
+	while(filecontent[crntln] != "eof" && crntln < filecontent.size()) {
         if (filecontent[crntln][0] == ';') {
             crntln++;
             continue;
@@ -80,24 +83,36 @@ int main (int argc, char* argv[])
 			crntln++;
 			cpp = 1;
 			nLeft = stoi(filecontent[crntln++]);
+            printf("%i C++ files to compile\n", nLeft);
 			for (int i = 0; i < nLeft; i++) {
+                printf("[%i/%i] ", i+1, nLeft);
+                printf("%s\n", filecontent[crntln].c_str());
 				std::string fileName = filecontent[crntln++];
-        std::vector<std::string> inputFileName = {("-c " + fileName)};
+        std::vector<std::string> inputFileName = {"-c", fileName};
         std::string outFileName = "build/" + fileName + ".o";
-				gcc(gpp.c_str(), &flags, &includeDirs, &inputFileName, outFileName.c_str());
-				tolink.push_back(outFileName);
+				if (gcc(gpp.c_str(), &flags, &includeDirs, &inputFileName, outFileName.c_str()) == 0) {
+                    tolink.push_back(outFileName);
+                }
 			}
+            nLeft = 0;
+            printf("C++ files compiled\n");
 		}
 		else if (filecontent[crntln] == "c") {
 			crntln++;
 			nLeft = stoi(filecontent[crntln++]);
+            printf("%i C files to compile\n", nLeft);
 			for (int i = 0; i < nLeft; i++) {
+                printf("[%i/%i] ", i+1, nLeft);
+                printf("%s\n", filecontent[crntln].c_str());
 				std::string fileName = filecontent[crntln++];
-        std::vector<std::string> inputFileName = {("-c " + fileName)};
+        std::vector<std::string> inputFileName = {"-c", fileName};
         std::string outFileName = "build/" + fileName + ".o";
-				gcc(gccc.c_str(), &flags, &includeDirs, &inputFileName, outFileName.c_str());
-				tolink.push_back(outFileName);
+				if (gcc(gccc.c_str(), &flags, &includeDirs, &inputFileName, outFileName.c_str()) == 0) {
+                    tolink.push_back(outFileName);
+                }
 			}
+            nLeft = 0;
+            printf("C files compiled\n");
 		}
 		else if (filecontent[crntln] == "flag") {
 			crntln++;
@@ -152,12 +167,17 @@ int main (int argc, char* argv[])
 	if (!compileonly) {
     std::string outputBinaryFile = "bin/" + projectname;
     if (cpp) {
-      gcc(gpp.c_str(), &flags, &includeDirs, &tolink, outputBinaryFile.c_str());
+      if (gcc(gpp.c_str(), &flags, &includeDirs, &tolink, outputBinaryFile.c_str())) {
+        printf("linking failed 2");
+        return 2;
+      }
     }
     else {
-      gcc(gccc.c_str(), &flags, &includeDirs, &tolink, outputBinaryFile.c_str());
+      if (gcc(gccc.c_str(), &flags, &includeDirs, &tolink, outputBinaryFile.c_str())) {
+        return 3;
+        printf("linking failed 3");
+      }
     }
-
 	}
 
 	printf("\ndone!\n");
